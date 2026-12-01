@@ -122,13 +122,23 @@ Build đầy đủ: 110 trang → 22 trang chủ đề (topic lọc theo tập �
 
 ## 5. Knowledge graph
 
+Graph đầy đủ: **1312 node, 4879 cạnh**. Chỉ riêng lớp deterministic (`--no-llm`): 398 node, 1398 cạnh. Chi phí lớp LLM: 110 lời gọi gpt-4.1, 116 457 token vào / 82 813 ra, ≈ 0,90 USD (`out/index_costs.json`).
+
 | Loại node / quan hệ | Số lượng | Lớp |
 |---|---|---|
-| … | … | … |
+| Node Page / Section / Symbol / Object | 110 / 11 / 266 / 11 | deterministic |
+| Node Value / Feature / Option / Component / Method / Library / Event / Mode | 241 / 192 / 189 / 84 / 84 / 67 / 32 / 25 | llm |
+| `MENTIONS` / `LINKS_TO` / `MEMBER_OF` / `IN_SECTION` / `NEXT` | 434 / 347 / 256 / 110 / 95 | deterministic |
+| `CONFIGURED_BY` / `REQUIRES` / `PART_OF` / `DEFAULT_IS` | 324 / 300 / 278 / 132 | llm |
+| `ALTERNATIVE_TO` / `INCOMPATIBLE_WITH` / `REPLACED_BY` / `IGNORES` | 71 / 54 / 19 / 14 | llm |
+| `MENTIONED_IN` / `RELATED` | 1503 / 942 | derived |
 
-- Tỉ lệ triple bị loại: sai ontology …%, sai evidence …%.
-- 3 triple hữu ích nhất: …
-- 1 triple sai lọt qua bộ lọc, và vì sao lọt: …
+- **Tỉ lệ triple bị loại** (trên 1218 triple model trả về): sai ontology 20 (1,6%: relation bịa như `FEATURE`, `EMITS`, `REMOVED_BY`, `REPLACES`, `RETURNS`); sai evidence 6 (0,5%, ví dụ trích dẫn code bị diễn đạt lại `<Chart ... on={{ click: handler }} ... />`). Còn 1192 triple được giữ; 2 triple có type lạ được ép về `Feature`.
+- **3 triple hữu ích nhất:**
+  1. `3D view -INCOMPATIBLE_WITH-> map mode` [features-3d-view], evidence "Map mode is always 2D: `view3d` is ignored while a map is shown". Trả lời thẳng q10.
+  2. `PDF export -REQUIRES-> PDFKit` [about-security], [integrations-third-party-libraries]. Cùng với trang `features-pdf-export`, đây là một phía của mâu thuẫn q11.
+  3. `self links -IGNORES-> centrality metrics` và `self links -IGNORES-> degrees` [features-self-links]. Trả lời q06.
+- **1 triple sai lọt lưới:** `Terser -REQUIRES-> Webpack` (cùng `Parcel`, `Rollup`) [best-practices-obfuscation-requirements], evidence chỉ là "- Webpack". Trang gốc liệt kê các bundler *dùng* Terser, Terser không *cần* Webpack. Lọt vì `evidence_ok` chỉ kiểm tra trích dẫn **có trên trang**, không kiểm tra trích dẫn **ủng hộ quan hệ**: một mục danh sách 1–2 từ luôn khớp. Có ~40 triple evidence ≤ 2 từ hoặc chỉ là một dòng code (`chart.layout -REQUIRES-> Chart` từ `chart.layout('organic');`). Sửa được bằng cách đòi evidence ≥ 5 từ và phải chứa cả head lẫn tail.
 
 ## 6. GraphRAG
 
