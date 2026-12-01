@@ -142,8 +142,15 @@ Graph đầy đủ: **1312 node, 4879 cạnh**. Chỉ riêng lớp deterministic
 
 ## 6. GraphRAG
 
-- q11: trang nào lọt vào subgraph? So với top-6 của flat: …
-- Bỏ hub cut-off thì sao (số node, chất lượng câu trả lời): …
+Seed = nhãn Symbol/Entity có trong câu hỏi (khớp nhãn dài trước, nguyên từ, nhãn 1 từ phải ≥ 4 ký tự) + trang của top-3 chunk BM25. Expand BFS 2 hop theo cả hai chiều, bỏ `IN_SECTION`/`NEXT`/`MEMBER_OF`, không đi xuyên node có degree > 40 (trừ seed). Textualize: tối đa 40 fact xếp theo `_edge_score` (llm edge kèm evidence), rồi 6 trang được fact trích nhiều nhất, mỗi trang 1 chunk BM25 tốt nhất. q10 trả lời đúng: seed `ent:map mode`, `ent:3d view` → fact `3D view -[INCOMPATIBLE_WITH]-> map mode`.
+
+- **q11** (gold: `features-pdf-export`, `about-security`, `integrations-third-party-libraries`):
+  - Seed: `ent:pdf export`, nhưng kèm 3 seed nhiễu `ent:require`, `ent:party`, `ent:nexus` (nhãn 1 từ do LLM trích) + 3 trang BM25.
+  - Subgraph 245 node / 513 cạnh, **có chứa** `page:graph-nexus-features-pdf-export`.
+  - Nhưng 6 trang được chọn làm passage là `graph-nexus`, `basics-architecture`, `installing-upgrading`, `examples-paymentsinvestigation`, `about-performance`, `about-security`. Trang `features-pdf-export` bị loại vì ít fact trích nó hơn các trang hub. Không có fact nào mang câu "None. The PDF writer is built into Nexus": lớp LLM chỉ trích quan hệ `REQUIRES`, không có quan hệ để biểu diễn "không cần gì".
+  - Kết quả: graph trả lời một phía "Yes, requires PDFKit", **bỏ sót mâu thuẫn**, và chỉ chạm 1/3 trang gold (recall 0,33).
+  - Flat top-6 thì có đủ cả 3 trang gold (recall 1,0), nhưng generator cũng chỉ nêu phía PDFKit. `--ask` trên wiki (Part 4) là hệ duy nhất nêu được mâu thuẫn.
+- **Bỏ hub cut-off** (`HUB_DEGREE` = ∞) trên q11: subgraph tăng từ 245 → 527 node, 513 → 1425 cạnh (gấp ~2,2–2,8 lần). Context gần như không đổi (2437 → 2561 token) vì vẫn cắt ở 40 fact / 6 trang. Câu trả lời vẫn một phía, nhưng danh sách trang bị kéo về hub và trang lạc đề hơn (`timeline-js-obfuscation-requirements` vào top-6). Cut-off không làm câu trả lời tốt hơn, chủ yếu giảm nhiễu và chi phí duyệt đồ thị.
 
 ## 7. Benchmark
 
