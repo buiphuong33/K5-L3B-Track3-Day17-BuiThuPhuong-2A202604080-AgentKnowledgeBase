@@ -108,8 +108,17 @@ Agentic luôn tốn thêm ≥ 1 lời gọi (judge) và 1,4–5 lần token vào
 
 ## 4. Compiled wiki
 
-- Dòng `CONFLICT:` tìm được (trích nguyên văn) và kết quả kiểm tra trên trang gốc: …
-- Chi phí index wiki (`out/index_costs.json`): … lời gọi, … token vào / … token ra.
+Build đầy đủ: 110 trang → 22 trang chủ đề (topic lọc theo tập đóng `TOPICS`; topic bịa bị bỏ, trang rỗng topic rơi về `examples`/`getting-started`). Near-duplicate: 16 trang `timeline-react-*` được map về bản gốc `timeline-js-*` (Jaccard shingle 5 từ ≥ 0,5, chỉ so khác section); facts của bản sao không được đưa vào wiki. Mỗi bullet wiki kết thúc bằng nguồn `[slug]`.
+
+- **Dòng `CONFLICT:` (trích nguyên văn, `data/wiki/export.md`):** *"PDF export is stated to need no dependency as the writer is "built into Nexus" [graph-nexus-features-pdf-export][graph-nexus], but also described as using internal PDFKit/SVG-to-PDFKit libraries [graph-nexus-integrations-third-party-libraries]."*
+- **Kiểm tra trên trang gốc: mâu thuẫn là thật.**
+  - `features-pdf-export`, mục *Dependencies*: "None. The PDF writer is built into Nexus, so there is nothing extra to install, import or load with a script tag."
+  - `integrations-third-party-libraries`: "PDF export uses PDFKit and can also use SVG-to-PDFKit."
+  - `about-security`: "Using PDF chart export requires importing PDFKit and optionally SVG-to-PDFKit as third-party plugins."
+
+  Hai trang nói cần import PDFKit, một trang nói không cần gì. Lưu ý compiler còn tự "phân xử" sai ("In practical terms, PDF export requires no user-side external dependency"), trái với `about-security`. `--ask "Does PDF export need a third-party library?"` thì trả lời đúng: nêu cả hai phía, cite đủ 3 trang + `wiki:export`.
+- **Chất lượng lint:** `_lint.md` có 13 dòng. Khoảng 6 dòng là mâu thuẫn đáng tin: PDF; time zones (`timeline-js-docs` vs `timeline-js-time-zones`, xuất hiện ở 2 topic); accessibility (2 dòng); alpha/beta support (2 dòng). 1 dòng (obfuscation) so hai sản phẩm khác nhau (core vs Timeline), không phải mâu thuẫn. 5 dòng là dương tính giả, model tự ghi "no conflict" nhưng vẫn rơi vào lint (examples ×3, styling-fonts, timeline-migration). Cần lọc dòng chứa "no conflict" hoặc bắt buộc prefix `CONFLICT:` đúng định dạng.
+- **Chi phí index wiki** (`out/index_costs.json`): 132 lời gọi (110 fast + 22 strong), 185 226 token vào / 43 749 token ra, ≈ 0,33 USD, 618 s thời gian LLM (cộng dồn qua 4 worker song song).
 
 ## 5. Knowledge graph
 
