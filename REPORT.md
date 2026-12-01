@@ -158,16 +158,52 @@ Dán bảng chính từ `out/benchmark.md`:
 
 | system | accuracy | gold-page recall | latency (s) | LLM calls | tokens in / out | cost / q (USD) | errors |
 |---|---|---|---|---|---|---|---|
+| closed_book | 42% | 0% | 1.89 | 1.0 | 52 / 71 | 0.0007 | 0 |
+| flat | 94% | 93% | 2.39 | 1.0 | 1005 / 68 | 0.0026 | 0 |
+| agentic | **98%** | 92% | 3.18 | 2.2 | 1900 / 90 | 0.0022 | 0 |
+| wiki | 78% | 94% | 1.93 | 1.0 | 1868 / 59 | 0.0042 | 0 |
+| graph | 90% | 82% | 2.15 | 1.0 | 2632 / 57 | 0.0057 | 0 |
+| hybrid | 96% | **98%** | 1.91 | 1.0 | 2773 / 67 | 0.0061 | 0 |
 
-1. Hệ thống thắng ở từng loại câu, và vì sao (1–2 câu cụ thể làm dẫn chứng): …
-2. Recall có giải thích được accuracy không? Trường hợp recall cao mà vẫn sai: …
-3. Điểm hoà vốn của wiki / graph (cách tính và kết quả): …
-4. Kiểm tra tay 5 câu: đồng ý với judge …/5. Thiên lệch có thể có khi judge cùng model với generator: …
+Theo loại câu: aggregation (n=2) agentic 100% · flat/hybrid 75% · wiki 0%; conflict (n=1) **chỉ wiki 100%**, các hệ khác 50%; cross_component (n=3) flat/agentic/graph/hybrid 100%, wiki 67%; multi_hop (n=4) flat/agentic/hybrid 100%, wiki/graph 88%; single_hop (n=13) agentic/hybrid 100%, flat/graph 96%, wiki 85%; unanswerable (n=2) mọi hệ có retrieval 100%, closed_book 0%.
 
-Giới hạn của kết quả (cỡ mẫu, số lần chạy, giá token có thật hay placeholder): …
+1. **Ai thắng ở loại nào, và vì sao.**
+   - **agentic** thắng tổng (98%) và aggregation. Ở q07, judge thấy top-4 chưa đủ, search thêm "centrality measures that ignore link direction" và lấy được câu về eigencentrality mà flat/hybrid bỏ sót (0,5). Ở q02, flat chỉ được 0,5, còn agentic 1,0.
+   - **wiki** là hệ duy nhất đúng câu **conflict q11**: bước compile đặt facts của `features-pdf-export` cạnh `third-party-libraries` nên sinh ra dòng `CONFLICT:`. Mọi hệ chunk/graph đều chọn một phía "requires PDFKit".
+   - **closed_book** bịa câu trả lời cho cả 2 câu unanswerable (giá license, Svelte). Retrieval + prompt "reply exactly: The documentation does not cover this" là đủ để từ chối đúng.
+   - Dự đoán ở mục 0 chỉ đúng một phần: flat **không** thua ở multi_hop / cross_component (100%), vì BM25 với heading chunk đã lấy đủ ít nhất một trang mang đáp án. Flat thua đúng ở aggregation và conflict như dự đoán.
+2. **Recall có giải thích được accuracy không? Chỉ một phần.**
+   - Hybrid có recall cao nhất (98%) và accuracy cao nhì. Closed_book có recall 0% và accuracy thấp nhất.
+   - Nhưng **wiki có recall 94% mà accuracy chỉ 78%**:
+     - q21 (recall 1,0, điểm 0): wiki trả lời "The documentation does not cover this" vì `rendering-performance.md` không còn danh sách 17 ngôn ngữ. Bước ghi chú giới hạn ≤ 10 fact / trang nên làm rơi chi tiết dài.
+     - q04 (điểm 0): `combos.md` chỉ ghi "có thể dùng lens, concentric, grid", không ghi cái nào là **mặc định**.
+
+     Recall của wiki đo các slug được *trích dẫn* trong trang wiki, không đo chi tiết có còn sống sót sau khi tóm tắt hay không.
+   - Ngược lại, agentic có recall 92% (thấp hơn flat) nhưng accuracy cao hơn: thứ quan trọng là đúng *đoạn* chứ không chỉ đúng *trang*.
+   - 10 trường hợp recall = 1 mà vẫn < 1 điểm (flat q02, q07, q11; wiki q02, q07, q08, q21; graph q19; hybrid q07, q11) đều do generator bỏ sót hoặc thêm chi tiết, hoặc không nêu mâu thuẫn.
+3. **Điểm hoà vốn của wiki / graph.**
+   - Tính theo chi phí, **không có điểm hoà vốn**. Wiki (0,0042 USD/câu) và graph (0,0057) đều đắt hơn flat (0,0026) **ở mỗi câu hỏi**, vì context dài hơn, cộng thêm phí index một lần 0,33 USD (wiki) và 0,90 USD (graph). Index không làm truy vấn rẻ đi, nên chi phí tích luỹ không bao giờ cắt nhau với flat.
+   - Tính theo **giá mỗi câu trả lời đúng thêm** so với flat:
+     - Hybrid: +2 điểm % accuracy, chi thêm 0,0035 USD/câu + 0,90 USD index. Vậy mỗi câu đúng thêm tốn ≈ 0,0035 / 0,02 = **0,18 USD**, cộng 0,90 USD chia đều cho số câu hỏi.
+     - Wiki: tổng thấp hơn flat 16 điểm %, chỉ đáng tiền nếu tập câu hỏi thật có nhiều câu loại *conflict*. Với 1 câu conflict đúng thêm (+0,5) đổi lấy mất ~4,5 câu khác, wiki chỉ hoà về accuracy khi tỉ lệ câu conflict ≳ 50%.
+   - **Agentic rẻ hơn flat** (0,0022 so với 0,0026, vì judge dùng gpt-4o-mini và context top-4) mà chính xác nhất, không tốn phí index. Đổi lại latency cao hơn 33% (3,18 s so với 2,39 s).
+4. **Kiểm tra tay 5 câu: đồng ý với judge 4/5.**
+   - wiki q04 = 0 (trả lời "not covered" trong khi đáp án là lens/grid): đồng ý.
+   - wiki q21 = 0: đồng ý.
+   - graph q07 = 0 ("not covered"): đồng ý.
+   - agentic q11 = 0,5 (chọn một phía PDFKit, không nêu mâu thuẫn): đồng ý, đúng quy tắc của `JUDGE_SYSTEM`.
+   - **flat q02 = 0,5: không đồng ý.** Câu trả lời có đủ `GraphNexus.mode("canvas")` + "before you create a chart", và các lý do thêm vào (chạy từ file system, VM, font ngôn ngữ) đều có trên trang `integrations-webgl`. Judge phạt vì chúng không có trong đáp án mẫu ngắn, nên lẽ ra là 1.
+
+   Thiên lệch có thể có: judge = generator = gpt-4.1, nên có thể ưu ái văn phong của chính nó. Judge chỉ thấy đáp án mẫu chứ không thấy tài liệu, nên phạt chi tiết đúng nhưng nằm ngoài đáp án mẫu (q02) và không phân biệt được chi tiết đúng với chi tiết bịa.
+
+**Giới hạn của kết quả:**
+- Chỉ 25 câu, nhiều loại chỉ có 1–4 câu: conflict n=1, nên "wiki 100%" là 1 câu duy nhất. Một câu đổi điểm làm accuracy dịch 2–4 điểm %.
+- Chạy 1 lần, model không cố định temperature. Cache giữ kết quả lặp lại được, nhưng không đo được phương sai.
+- Giá token là giá OpenAI thật nhập vào `.env` (gpt-4.1 2/8, gpt-4o-mini 0,15/0,6 USD / 1M token), chưa tính giảm giá cached input.
+- Judge là một LLM, sai số khoảng 1/5 câu theo kiểm tra tay.
 
 ## 8. Khuyến nghị
 
-> *"Với một bộ tài liệu SDK thật của công ty, tôi sẽ chọn … vì …"*
+> *"Với một bộ tài liệu SDK thật của công ty, tôi sẽ chọn **agentic RAG trên heading chunk** làm mặc định, kèm **một lượt lint mâu thuẫn kiểu wiki chạy offline** cho đội viết tài liệu."*
 
-(3–5 câu, dựa trên số liệu ở mục 7.)
+Agentic đạt accuracy cao nhất (98%), rẻ nhất trong các hệ có retrieval (0,0022 USD/câu) và không tốn phí index, chỉ đổi lại ~0,8 s latency. Flat (94%) là phương án dự phòng tốt khi cần latency thấp. Graph và hybrid không đáng phí index 0,90 USD trên corpus này: hybrid chỉ hơn flat 2 điểm % mà đắt gấp 2,3 lần mỗi câu, vì tài liệu SDK đã có cấu trúc heading/link tốt và câu hỏi thường nêu đúng tên API. Wiki không nên dùng để *trả lời* (78%, mất chi tiết như danh sách ngôn ngữ q21), nhưng là công cụ duy nhất phát hiện được mâu thuẫn PDF (q11). Giá trị lớn nhất của nó là `_lint.md`, giúp sửa chính tài liệu, sau khi lọc các dòng báo nhầm.
