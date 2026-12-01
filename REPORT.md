@@ -86,13 +86,25 @@ Cả hai đều đưa ít nhất một trang gold vào top-6 ở 23/23 câu, nê
 
 ## 3. Agentic loop
 
+Judge dùng `MODEL_FAST` (gpt-4o-mini), `max_steps=4`, evidence khởi đầu = `tool_search(question)` (top-4 chunk). Judge parse bằng `llm.parse_json`; reply rác, `action` lạ, hoặc `sufficient=true` đều quy về `answer` nên loop không bao giờ sập. Ba điều kiện dừng: (1) judge nói `answer`, (2) hành động không thêm evidence mới (kẹt), (3) hết `max_steps`.
+
 | Câu | Số bước | Chuỗi hành động | Dừng vì |
 |---|---|---|---|
-| (dừng ngay bước 1) | | | |
-| (phải `follow_links`) | | | |
-| q24 hoặc q25 | | | |
+| q01 (dừng ngay bước 1) | 1 | `answer` | (1) đủ: top-4 ban đầu đã có `integrations-webgl` → trả lời đúng `GraphNexus.webGLSupport()` |
+| q13 (cần thêm 1 lượt search) | 2 | `search("Nexus Timeline 2.0 replacement for …")` +2 chunk → `answer` | (1) đủ sau khi search lại |
+| q24 (unanswerable) | 3 | `search("…license cost per developer seat")` +1 → `search("commercial Nexus license pricing")` +3 → lặp lại đúng query đó, +0 | (2) kẹt; sufficient=False → trả lời "The documentation does not cover this." (đúng) |
 
-Agentic tốn thêm bao nhiêu lời gọi LLM / token so với flat?
+Không có câu nào trong 25 câu judge chọn `follow_links` hay `open_page`. Thống kê trên 25 câu: 17 câu dừng ngay bước 1, 1 câu (q13) search rồi answer, 7 câu dừng vì kẹt. Trong 7 câu kẹt, 4 câu (q02, q07, q12, q24) judge **lặp lại đúng query vừa chạy** dù prompt cấm; 3 câu (q10, q14, q25) query mới nhưng BM25 trả lại đúng các chunk đã có. gpt-4o-mini làm controller vừa quá tự tin (q09, q11, q18 nói "đủ" khi còn thiếu một trang gold, ví dụ q11 thiếu `features-pdf-export`), vừa kém sáng tạo khi thiếu.
+
+**Chi phí so với flat** (đo trên 5 câu, `llm.usage()`):
+
+| Câu | flat: calls / tokens in / USD | agentic: calls / tokens in / USD |
+|---|---|---|
+| q01 | 1 / 550 / 0.0013 | 2 / 915 / 0.0011 |
+| q10 | 1 / 1103 / 0.0027 | 2 / 1555 / 0.0020 |
+| q24 | 1 / 906 / 0.0019 | 4 / 4455 / 0.0030 |
+
+Agentic luôn tốn thêm ≥ 1 lời gọi (judge) và 1,4–5 lần token vào. Nhưng giá USD lại ngang hoặc thấp hơn flat khi dừng sớm, vì judge chạy model rẻ (gpt-4o-mini ≈ 1/13 giá gpt-4.1) và context cho generator nhỏ hơn (top-4 so với top-6). Chi phí chỉ vượt flat khi loop chạy nhiều bước (q24: gấp ~1,6 lần), và latency tăng theo số bước.
 
 ## 4. Compiled wiki
 
