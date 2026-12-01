@@ -1,4 +1,4 @@
-"""Part 1 — Crawl the Graph Nexus documentation site into markdown (provided).
+﻿"""Part 1 — Crawl the Graph Nexus documentation site into markdown (provided).
 
     python -m kb.crawl                 # whole site, ~110 pages, ~1 min
     python -m kb.crawl --max-pages 10  # quick smoke test
@@ -23,6 +23,7 @@ They are free, deterministic entity mentions: Part 5 turns them into graph edges
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import re
 import time
 import urllib.request
@@ -186,7 +187,7 @@ def read_page(path) -> dict:
         meta[key.strip()] = value.strip()
     for key in ("links", "symbols"):
         meta[key] = [v for v in meta.get(key, "").split(", ") if v]
-    meta["slug"] = str(path).rsplit("/", 1)[-1][:-3]
+    meta["slug"] = Path(path).stem
     meta["markdown"] = body
     return meta
 
